@@ -10,6 +10,7 @@
  */
 
 import type { EventId } from './events';
+import type { ParsedBackup } from './backup';
 import type { Penalty } from './time';
 
 export interface Session {
@@ -171,6 +172,38 @@ export async function addSolves(solves: NewSolve[]): Promise<void> {
   const s = tx.objectStore('solves');
   for (const solve of solves) s.add(solve);
   await done(tx);
+}
+
+/**
+ * バックアップのセッションと記録をまとめて追加し、追加した記録の件数を返す。
+ * 1 つのトランザクションで行うので、途中で失敗したら何も残らない。
+ */
+export async function importBackup(backup: ParsedBackup): Promise<number> {
+  const db = await open();
+  const tx = db.transaction(['sessions', 'solves'], 'readwrite');
+  const committed = done(tx);
+  const createdAt = Date.now();
+  let count = 0;
+  try {
+    for (const { oldId, name, event } of backup.sessions) {
+      const sessionId = (await promisify(tx.objectStore('sessions').add({ name, event, createdAt }))) as number;
+      for (const { oldSessionId, ...solve } of backup.solves) {
+        if (oldSessionId !== oldId) continue;
+        tx.objectStore('solves').add({ ...solve, sessionId });
+        count++;
+      }
+    }
+    await committed;
+  } catch (e) {
+    committed.catch(() => undefined);
+    try {
+      tx.abort();
+    } catch {
+      // エラーですでに中止されている
+    }
+    throw e;
+  }
+  return count;
 }
 
 export async function updateSolve(id: number, patch: Partial<Omit<Solve, 'id'>>): Promise<Solve | null> {

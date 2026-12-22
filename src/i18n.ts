@@ -286,6 +286,8 @@ const ja = {
     update: '更新',
     offlineReady: 'オフラインで使えるようになりました',
     storageError: 'ブラウザの保存領域を使えません。プライベートモードでは記録が保存されない場合があります。',
+    saveFailed: '記録を保存できませんでした',
+    videoFailed: '動画を保存できませんでした（タイムは保存しました）',
   },
 };
 
@@ -570,6 +572,8 @@ const en: Dict = {
     update: 'Update',
     offlineReady: 'Ready to work offline',
     storageError: 'Browser storage is unavailable. Solves may not be saved in private mode.',
+    saveFailed: 'Could not save this solve',
+    videoFailed: 'Could not save the video (the time was saved)',
   },
 };
 
