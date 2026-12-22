@@ -55,13 +55,7 @@ export function SessionsDialog() {
       const text = await file.text();
       let imported = 0;
       if (file.name.toLowerCase().endsWith('.json') || text.trimStart().startsWith('{')) {
-        const parsed = parseBackup(text);
-        for (const s of parsed.sessions) {
-          const created = await db.createSession(s.name, s.event);
-          const items = parsed.solves.filter((x) => x.oldSessionId === s.oldId).map(({ oldSessionId: _o, ...rest }) => ({ ...rest, sessionId: created.id }));
-          await db.addSolves(items);
-          imported += items.length;
-        }
+        imported = await db.importBackup(parseBackup(text));
       } else {
         const sessionId = currentSessionId.value;
         if (sessionId === null) return;

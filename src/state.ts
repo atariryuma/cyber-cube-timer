@@ -4,11 +4,13 @@
  */
 
 import { batch, computed, signal } from '@preact/signals';
+import { t } from './i18n';
 import * as db from './lib/db';
 import { getEvent, type EventId } from './lib/events';
 import { nextScramble } from './lib/scramble';
 import { computeStats, detectRecords } from './lib/stats';
-import type { Penalty } from './lib/time';
+import { settings } from './lib/settings';
+import { formatSolve, type Penalty } from './lib/time';
 
 export type View = 'title' | 'timer' | 'battle';
 export type DialogName = 'settings' | 'help' | 'sessions' | 'stats' | null;
@@ -167,10 +169,18 @@ export interface AddResult {
   records: string[];
 }
 
+/** 記録を保存する。保存できなければタイムを添えて知らせ、null を返す（黙って失わない） */
 export async function addSolve(time: number, penalty: Penalty, usedScramble: string): Promise<AddResult | null> {
   const sessionId = currentSessionId.value;
-  if (sessionId === null) return null;
-  const solve = await db.addSolve({ sessionId, time, penalty, scramble: usedScramble, date: Date.now() });
+  let solve: db.Solve;
+  try {
+    if (sessionId === null) throw new Error('no session');
+    solve = await db.addSolve({ sessionId, time, penalty, scramble: usedScramble, date: Date.now() });
+  } catch (e) {
+    console.error(e);
+    showToast('error', t.value.toast.saveFailed, formatSolve(time, penalty, settings.value.precision), 15_000);
+    return null;
+  }
   // 計測中にセッションが切り替わっていたら一覧には反映しない
   if (currentSessionId.value !== sessionId) return { solve, records: [] };
   // 保存を待つ間の編集・削除・追加を失わないよう、保存完了時点の一覧に追加する
@@ -200,6 +210,13 @@ export async function clearCurrentSession(): Promise<void> {
 }
 
 export async function attachVideo(solveId: number, blob: Blob): Promise<void> {
-  await db.saveVideo(solveId, blob);
+  try {
+    await db.saveVideo(solveId, blob);
+  } catch (e) {
+    // 動画は大きく、保存領域が足りなくなりやすい。タイムは保存済み
+    console.error(e);
+    showToast('error', t.value.toast.videoFailed, undefined, 6000);
+    return;
+  }
   solves.value = solves.value.map((s) => (s.id === solveId ? { ...s, hasVideo: true } : s));
 }
