@@ -72,6 +72,12 @@ describe('CSV', () => {
     expect(csv).toContain(',+2,'); // ペナルティ列の "+2" はそのまま
   });
 
+  it.each(['-_- 失敗', '=)', '+1 手', '@大会', "'-1'", "''=x", '-5', "it's"])('コメント「%s」は書き出して読み込んでも変わらない', (comment) => {
+    let current = { ...solves[0]!, comment };
+    for (let i = 0; i < 3; i++) current = { ...current, ...csvToSolves(solvesToCsv([current]))[0]! };
+    expect(current.comment).toBe(comment);
+  });
+
   it('1 時間を超えるタイムも読み戻せる', () => {
     const long = { ...solves[0]!, time: 3_723_450 };
     const back = csvToSolves(solvesToCsv([long]));
