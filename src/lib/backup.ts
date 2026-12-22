@@ -90,8 +90,13 @@ function isValidDate(v: unknown): v is number {
 function csvCell(value: string): string {
   // 表計算ソフトでの数式実行（CSV インジェクション）を防ぐ
   // 例外は「全体が単なる数値」の場合のみ（"+2" など）。"+1+2" のような式は無害化する
-  const safe = /^[=+\-@\t\r]/.test(value) && !/^[+-]?\d+(\.\d+)?$/.test(value) ? `'${value}` : value;
+  const safe = /^'*[=+\-@\t\r]/.test(value) && !/^[+-]?\d+(\.\d+)?$/.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** csvCell が付けた先頭の ' を外す（付けたままだと書き出しと読み込みのたびに増える） */
+function unescapeCell(value: string): string {
+  return value.replace(/^'(?='*[=+\-@\t\r])/, '');
 }
 
 export function solvesToCsv(solves: Solve[]): string {
@@ -199,7 +204,7 @@ export function csvToSolves(text: string): Omit<NewSolve, 'sessionId'>[] {
       scramble: iScramble >= 0 ? (r[iScramble] ?? '').trim() : '',
       // 旧版の日付はロケール依存で解析できないことがあるため、その場合は並び順を保った仮の日時にする
       date: Number.isFinite(parsedDate) ? parsedDate : base + idx * 1000,
-      ...(iComment >= 0 && r[iComment] ? { comment: r[iComment]!.slice(0, 500) } : {}),
+      ...(iComment >= 0 && r[iComment] ? { comment: unescapeCell(r[iComment]!).slice(0, 500) } : {}),
     });
   });
   return out;
