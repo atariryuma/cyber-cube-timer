@@ -221,6 +221,9 @@ export function useTimer(opts: UseTimerOptions): TimerController {
       onPointerDown(e: PointerEvent) {
         if (!optsRef.current.enabled || e.button > 0) return;
         e.preventDefault();
+        // 両手で同時に触れたとき、2 本目以降の指は「止める」だけに使う。
+        // 1 本目で止まった直後の 2 本目を押し始めとみなすと、手を置いたまま次の計測が始まってしまう
+        if (!e.isPrimary && machine.phase !== 'running') return;
         unlockAudio();
         machine.press(performance.now());
       },
